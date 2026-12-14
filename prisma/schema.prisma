@@ -1,0 +1,551 @@
+// CORE360 database schema.
+// Shared records (organization, app_user, client, project) are used by every
+// CORE360 module. Billing records follow the SENERGY360 CRM data workbook
+// (Services, Proposals/Estimates, Billing schedule, Invoices, Payments).
+// Rules: UUID ids, money in integer cents, issued documents are locked
+// (void and reissue instead), every change is written to audit_log.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ---------------------------------------------------------------- shared
+
+model Organization {
+  id                  String    @id @default(uuid()) @db.Uuid
+  name                String // display name, e.g. SENERGY360
+  legalName           String    @default("") @map("legal_name")
+  contactName         String    @default("") @map("contact_name")
+  phone               String    @default("")
+  email               String    @default("")
+  addressLine1        String    @default("") @map("address_line1")
+  city                String    @default("")
+  state               String    @default("")
+  postalCode          String    @default("") @map("postal_code")
+  licenseNumber       String    @default("") @map("license_number")
+  logoUrl             String    @default("") @map("logo_url")
+  defaultTermsDays    Int       @default(10) @map("default_terms_days")
+  defaultTermsText    String    @default("") @map("default_terms_text")
+  lateFlagDays        Int       @default(30) @map("late_flag_days")
+  // Bank / ACH details. AES-256-GCM ciphertext; never plain text, never in
+  // emails, logs or exports. Shown only on a client's own document pages.
+  bankDetailsCipher   String?   @map("bank_details_cipher")
+  bankDetailsUpdated  DateTime? @map("bank_details_updated_at")
+  checkPayee          String    @default("") @map("check_payee")
+  checkMailingAddress String    @default("") @map("check_mailing_address")
+  createdAt           DateTime  @default(now()) @map("created_at")
+  updatedAt           DateTime  @updatedAt @map("updated_at")
+
+  users     User[]
+  clients   Client[]
+  services  Service[]
+  projects  Project[]
+  estimates Estimate[]
+  invoices  Invoice[]
+  payments  Payment[]
+  series    RecurringSeries[]
+  counters  Counter[]
+
+  @@map("organization")
+}
+
+enum UserRole {
+  OWNER
+  STAFF
+  BOOKKEEPER
+}
+
+model User {
+  id        String   @id @default(uuid()) @db.Uuid
+  orgId     String   @map("org_id") @db.Uuid
+  name      String
+  email     String   @unique
+  role      UserRole @default(STAFF)
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  org Organization @relation(fields: [orgId], references: [id])
+
+  @@map("app_user")
+}
+
+// Display numbers (CLI-0001, PRJ-0001, ES-0001, PAY-0001...) per org.
+model Counter {
+  orgId String @map("org_id") @db.Uuid
+  key   String
+  value Int    @default(0)
+
+  org Organization @relation(fields: [orgId], references: [id])
+
+  @@id([orgId, key])
+  @@map("counter")
+}
+
+model Client {
+  id                 String    @id @default(uuid()) @db.Uuid
+  orgId              String    @map("org_id") @db.Uuid
+  number             String // CLI-0001
+  primaryFirstName   String    @map("primary_first_name")
+  primaryLastName    String    @map("primary_last_name")
+  primaryEmail       String    @default("") @map("primary_email")
+  primaryPhone       String    @default("") @map("primary_phone")
+  secondaryFirstName String    @default("") @map("secondary_first_name")
+  secondaryLastName  String    @default("") @map("secondary_last_name")
+  secondaryEmail     String    @default("") @map("secondary_email")
+  secondaryPhone     String    @default("") @map("secondary_phone")
+  billingLine1       String    @default("") @map("billing_line1")
+  billingLine2       String    @default("") @map("billing_line2")
+  billingCity        String    @default("") @map("billing_city")
+  billingState       String    @default("") @map("billing_state")
+  billingPostalCode  String    @default("") @map("billing_postal_code")
+  billingCountry     String    @default("US") @map("billing_country")
+  clientSince        DateTime? @map("client_since") @db.Date
+  notes              String    @default("") // private, staff only
+  createdAt          DateTime  @default(now()) @map("created_at")
+
+  org      Organization @relation(fields: [orgId], references: [id])
+  projects Project[]
+  invoices Invoice[]
+
+  @@unique([orgId, number])
+  @@map("client")
+}
+
+model Project {
+  id             String    @id @default(uuid()) @db.Uuid
+  orgId          String    @map("org_id") @db.Uuid
+  number         String // PRJ-0001
+  name           String
+  clientId       String    @map("client_id") @db.Uuid
+  status         String    @default("In-Progress") // Draft / In-Progress / Completed
+  projectType    String    @default("") @map("project_type")
+  siteLine1      String    @default("") @map("site_line1")
+  siteCity       String    @default("") @map("site_city")
+  siteCounty     String    @default("") @map("site_county")
+  siteState      String    @default("") @map("site_state")
+  sitePostalCode String    @default("") @map("site_postal_code")
+  taxRateBps     Int       @default(0) @map("tax_rate_bps") // 0 by default; design services
+  lateFlaggedAt  DateTime? @map("late_flagged_at")
+  notes          String    @default("")
+  createdAt      DateTime  @default(now()) @map("created_at")
+
+  org       Organization      @relation(fields: [orgId], references: [id])
+  client    Client            @relation(fields: [clientId], references: [id])
+  estimates Estimate[]
+  invoices  Invoice[]
+  series    RecurringSeries[]
+
+  @@unique([orgId, number])
+  @@map("project")
+}
+
+// ---------------------------------------------------------------- catalog
+
+model Service {
+  id               String  @id @default(uuid()) @db.Uuid
+  orgId            String  @map("org_id") @db.Uuid
+  code             String // CDF, OWR, TRV, D2B...
+  name             String
+  pricingModel     String  @default("") @map("pricing_model")
+  defaultRateCents Int?    @map("default_rate_cents")
+  rateUnit         String  @default("") @map("rate_unit")
+  defaultSplit     String  @default("") @map("default_split") // e.g. 30/30/30/10
+  ratePublic       Boolean @default(true) @map("rate_public")
+  notes            String  @default("")
+  active           Boolean @default(true)
+
+  org       Organization      @relation(fields: [orgId], references: [id])
+  estimates Estimate[]
+  invoices  Invoice[]
+  series    RecurringSeries[]
+
+  @@unique([orgId, code])
+  @@map("service")
+}
+
+// ---------------------------------------------------------------- estimates
+
+enum EstimateKind {
+  ESTIMATE
+  CHANGE_ORDER
+}
+
+enum EstimateStatus {
+  DRAFT
+  SENT
+  APPROVED
+  DECLINED
+  VOID
+}
+
+model Estimate {
+  id             String         @id @default(uuid()) @db.Uuid
+  orgId          String         @map("org_id") @db.Uuid
+  number         String // ES-0001
+  kind           EstimateKind   @default(ESTIMATE)
+  parentId       String?        @map("parent_id") @db.Uuid // change order -> estimate
+  projectId      String         @map("project_id") @db.Uuid
+  serviceId      String?        @map("service_id") @db.Uuid
+  title          String
+  status         EstimateStatus @default(DRAFT)
+  version        Int            @default(1)
+  paymentSplit   String         @default("") @map("payment_split")
+  termsText      String         @default("") @map("terms_text")
+  memo           String         @default("")
+  totalCents     Int            @default(0) @map("total_cents")
+  shareToken     String?        @unique @map("share_token")
+  sentAt         DateTime?      @map("sent_at")
+  viewedAt       DateTime?      @map("viewed_at")
+  approvedAt     DateTime?      @map("approved_at")
+  approvedByName String?        @map("approved_by_name")
+  approvedIp     String?        @map("approved_ip")
+  createdAt      DateTime       @default(now()) @map("created_at")
+
+  org          Organization   @relation(fields: [orgId], references: [id])
+  project      Project        @relation(fields: [projectId], references: [id])
+  service      Service?       @relation(fields: [serviceId], references: [id])
+  parent       Estimate?      @relation("ChangeOrders", fields: [parentId], references: [id])
+  changeOrders Estimate[]     @relation("ChangeOrders")
+  lines        EstimateLine[]
+  invoices     Invoice[]
+
+  @@unique([orgId, number])
+  @@map("estimate")
+}
+
+model EstimateLine {
+  id          String  @id @default(uuid()) @db.Uuid
+  estimateId  String  @map("estimate_id") @db.Uuid
+  sort        Int     @default(0)
+  groupHeader String  @default("") @map("group_header")
+  description String
+  quantity    Decimal @default(1) @db.Decimal(12, 2) // hours, SF, each
+  unit        String  @default("lump sum")
+  rateCents   Int     @default(0) @map("rate_cents")
+  amountCents Int     @default(0) @map("amount_cents")
+  taxable     Boolean @default(false)
+  // internal only, never shown to clients
+  costCents   Int?    @map("cost_cents")
+  markupBps   Int?    @map("markup_bps")
+
+  estimate Estimate @relation(fields: [estimateId], references: [id], onDelete: Cascade)
+
+  @@map("estimate_line")
+}
+
+// ---------------------------------------------------------------- invoices
+
+enum InvoiceStatus {
+  DRAFT
+  SENT
+  VIEWED
+  VOID
+}
+
+model Invoice {
+  id               String        @id @default(uuid()) @db.Uuid
+  orgId            String        @map("org_id") @db.Uuid
+  number           String // IN-MMDDYYYY, -02 for a second the same day
+  legacyNumber     Boolean       @default(false) @map("legacy_number") // imported Houzz IN-100xx
+  projectId        String        @map("project_id") @db.Uuid
+  clientId         String        @map("client_id") @db.Uuid
+  serviceId        String?       @map("service_id") @db.Uuid
+  estimateId       String?       @map("estimate_id") @db.Uuid
+  seriesId         String?       @map("series_id") @db.Uuid
+  seriesMonth      Int?          @map("series_month")
+  replacesId       String?       @map("replaces_id") @db.Uuid
+  issueDate        DateTime      @map("issue_date") @db.Date
+  termsDays        Int           @map("terms_days")
+  status           InvoiceStatus @default(DRAFT)
+  description      String        @default("")
+  memo             String        @default("")
+  termsText        String        @default("") @map("terms_text")
+  taxRateBps       Int           @default(0) @map("tax_rate_bps")
+  subtotalCents    Int           @default(0) @map("subtotal_cents")
+  taxCents         Int           @default(0) @map("tax_cents")
+  totalCents       Int           @default(0) @map("total_cents")
+  remindersEnabled Boolean       @default(true) @map("reminders_enabled")
+  shareToken       String?       @unique @map("share_token")
+  sentVia          String        @default("") @map("sent_via")
+  sentAt           DateTime?     @map("sent_at")
+  viewedAt         DateTime?     @map("viewed_at")
+  voidedAt         DateTime?     @map("voided_at")
+  voidReason       String        @default("") @map("void_reason")
+  notes            String        @default("") // private
+  createdAt        DateTime      @default(now()) @map("created_at")
+
+  org      Organization          @relation(fields: [orgId], references: [id])
+  project  Project               @relation(fields: [projectId], references: [id])
+  client   Client                @relation(fields: [clientId], references: [id])
+  service  Service?              @relation(fields: [serviceId], references: [id])
+  estimate Estimate?             @relation(fields: [estimateId], references: [id])
+  series   RecurringSeries?      @relation(fields: [seriesId], references: [id])
+  replaces Invoice?              @relation("Reissue", fields: [replacesId], references: [id])
+  reissues Invoice[]             @relation("Reissue")
+  lines    InvoiceLine[]
+  schedule PaymentScheduleLine[]
+  payments Payment[]
+  notices  PaymentNotice[]
+
+  @@unique([orgId, number])
+  @@map("invoice")
+}
+
+enum BillingBasis {
+  FIXED // fixed amount
+  PERCENT // percent of the estimate (contract value)
+  QTY_RATE // quantity x rate (hours, each)
+  PER_SF // $/SF x area
+}
+
+model InvoiceLine {
+  id             String       @id @default(uuid()) @db.Uuid
+  invoiceId      String       @map("invoice_id") @db.Uuid
+  sort           Int          @default(0)
+  groupHeader    String       @default("") @map("group_header")
+  description    String
+  basis          BillingBasis @default(FIXED)
+  percentBps     Int?         @map("percent_bps") // 5000 = 50%
+  quantity       Decimal?     @db.Decimal(12, 2)
+  rateCents      Int?         @map("rate_cents")
+  amountCents    Int          @map("amount_cents")
+  taxable        Boolean      @default(false)
+  estimateLineId String?      @map("estimate_line_id") @db.Uuid
+
+  invoice Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+
+  @@map("invoice_line")
+}
+
+model PaymentScheduleLine {
+  id          String   @id @default(uuid()) @db.Uuid
+  invoiceId   String   @map("invoice_id") @db.Uuid
+  sort        Int      @default(0)
+  label       String // "Payment 1", "Deposit"
+  amountCents Int      @map("amount_cents")
+  dueDate     DateTime @map("due_date") @db.Date
+
+  invoice   Invoice       @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  reminders ReminderLog[]
+
+  @@map("payment_schedule_line")
+}
+
+enum PaymentMethod {
+  ACH
+  WIRE
+  CHECK
+  CASH
+  CARD
+  OTHER
+}
+
+model Payment {
+  id           String        @id @default(uuid()) @db.Uuid
+  orgId        String        @map("org_id") @db.Uuid
+  number       String // PAY-0001
+  invoiceId    String        @map("invoice_id") @db.Uuid
+  amountCents  Int           @map("amount_cents")
+  receivedOn   DateTime      @map("received_on") @db.Date
+  method       PaymentMethod
+  reference    String        @default("") // bank ref or check no.
+  notes        String        @default("")
+  recordedById String?       @map("recorded_by_id") @db.Uuid
+  createdAt    DateTime      @default(now()) @map("created_at")
+
+  org     Organization @relation(fields: [orgId], references: [id])
+  invoice Invoice      @relation(fields: [invoiceId], references: [id])
+
+  @@unique([orgId, number])
+  @@map("payment")
+}
+
+enum NoticeStatus {
+  PENDING
+  CONFIRMED
+  DISMISSED
+}
+
+// Client pressed "I've sent payment". Staff confirm by logging a Payment.
+model PaymentNotice {
+  id          String       @id @default(uuid()) @db.Uuid
+  invoiceId   String       @map("invoice_id") @db.Uuid
+  amountCents Int          @map("amount_cents")
+  sentOn      DateTime     @map("sent_on") @db.Date
+  method      String       @default("ACH")
+  note        String       @default("")
+  status      NoticeStatus @default(PENDING)
+  createdAt   DateTime     @default(now()) @map("created_at")
+
+  invoice Invoice @relation(fields: [invoiceId], references: [id])
+
+  @@map("payment_notice")
+}
+
+// ---------------------------------------------------------------- recurring
+
+enum SeriesStatus {
+  ACTIVE
+  PAUSED
+  ENDED
+}
+
+model RecurringSeries {
+  id            String       @id @default(uuid()) @db.Uuid
+  orgId         String       @map("org_id") @db.Uuid
+  projectId     String       @map("project_id") @db.Uuid
+  serviceId     String?      @map("service_id") @db.Uuid
+  name          String // "Design Phase"
+  lineTemplate  String       @map("line_template") // "Design Phase, month {n} of {min} minimum"
+  amountCents   Int          @map("amount_cents")
+  startDate     DateTime     @map("start_date") @db.Date // first invoice, e.g. signing date
+  dayOfMonth    Int          @map("day_of_month")
+  termsDays     Int          @default(0) @map("terms_days") // 0 = due on receipt
+  minimumMonths Int          @default(1) @map("minimum_months")
+  endEvent      String       @default("") @map("end_event") // "permits issued"
+  autoSend      Boolean      @default(false) @map("auto_send")
+  nextIssueDate DateTime     @map("next_issue_date") @db.Date
+  status        SeriesStatus @default(ACTIVE)
+  pausedAt      DateTime?    @map("paused_at") @db.Date
+  endedAt       DateTime?    @map("ended_at") @db.Date
+  createdAt     DateTime     @default(now()) @map("created_at")
+
+  org      Organization @relation(fields: [orgId], references: [id])
+  project  Project      @relation(fields: [projectId], references: [id])
+  service  Service?     @relation(fields: [serviceId], references: [id])
+  invoices Invoice[]
+
+  @@map("recurring_series")
+}
+
+// ---------------------------------------------------------------- comms
+
+model Comment {
+  id         String   @id @default(uuid()) @db.Uuid
+  docType    String   @map("doc_type") // invoice | estimate
+  docId      String   @map("doc_id") @db.Uuid
+  authorType String   @map("author_type") // staff | client
+  authorName String   @map("author_name")
+  body       String
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  @@index([docType, docId])
+  @@map("comment")
+}
+
+// Every email the app would send. Delivered only when an email provider is
+// configured (EMAIL_PROVIDER); otherwise it stays here for review.
+model EmailOutbox {
+  id        String    @id @default(uuid()) @db.Uuid
+  toEmail   String    @map("to_email")
+  subject   String
+  body      String
+  kind      String // magic_link, invoice_sent, reminder, receipt, staff_notice...
+  status    String    @default("QUEUED") // QUEUED | SENT | FAILED | NOT_CONFIGURED
+  error     String    @default("")
+  createdAt DateTime  @default(now()) @map("created_at")
+  sentAt    DateTime? @map("sent_at")
+
+  @@map("email_outbox")
+}
+
+model ReminderLog {
+  id             String   @id @default(uuid()) @db.Uuid
+  scheduleLineId String   @map("schedule_line_id") @db.Uuid
+  offsetDays     Int      @map("offset_days") // -3, 0, 3, 7, 14
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  scheduleLine PaymentScheduleLine @relation(fields: [scheduleLineId], references: [id], onDelete: Cascade)
+
+  @@unique([scheduleLineId, offsetDays])
+  @@map("reminder_log")
+}
+
+// ---------------------------------------------------------------- auth
+
+model LoginToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  tokenHash String    @unique @map("token_hash")
+  email     String
+  audience  String // staff | client
+  expiresAt DateTime  @map("expires_at")
+  usedAt    DateTime? @map("used_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  @@map("login_token")
+}
+
+model Session {
+  id        String   @id @default(uuid()) @db.Uuid
+  tokenHash String   @unique @map("token_hash")
+  audience  String // staff | client
+  userId    String?  @map("user_id") @db.Uuid
+  email     String
+  expiresAt DateTime @map("expires_at")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@map("session")
+}
+
+model AuditLog {
+  id         String   @id @default(uuid()) @db.Uuid
+  orgId      String   @map("org_id") @db.Uuid
+  actor      String // user email, "client:<email>", "system"
+  action     String
+  entityType String   @map("entity_type")
+  entityId   String   @map("entity_id")
+  data       Json?
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  @@index([entityType, entityId])
+  @@map("audit_log")
+}
+
+// ---------------------------------------------------------------- accounting
+// Stage 1: expenses by category feed a cash-basis P&L (payments by service +
+// expenses by category, by month), matching the CRM workbook's P&L tab.
+// Stage 2 adds a chart of accounts + journal so the app can produce a balance
+// sheet and sync to QuickBooks; invoices, payments and expenses below become
+// the source documents for those journal entries.
+
+model ExpenseCategory {
+  id      String  @id @default(uuid()) @db.Uuid
+  orgId   String  @map("org_id") @db.Uuid
+  name    String // "Travel", "Software & subscriptions"
+  group   String  @default("Operating") // "Cost of services" | "Operating"
+  taxLine String  @default("") @map("tax_line") // e.g. Schedule C line, set with the accountant
+  sort    Int     @default(0)
+  active  Boolean @default(true)
+
+  expenses Expense[]
+
+  @@unique([orgId, name])
+  @@map("expense_category")
+}
+
+model Expense {
+  id              String   @id @default(uuid()) @db.Uuid
+  orgId           String   @map("org_id") @db.Uuid
+  number          String // EXP-0001
+  date            DateTime @db.Date
+  vendor          String
+  categoryId      String   @map("category_id") @db.Uuid
+  projectId       String?  @map("project_id") @db.Uuid
+  description     String   @default("")
+  amountCents     Int      @map("amount_cents")
+  reimbursable    Boolean  @default(false)
+  billedInvoiceId String?  @map("billed_invoice_id") @db.Uuid
+  paidWith        String   @default("") @map("paid_with")
+  receiptUrl      String   @default("") @map("receipt_url")
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  category ExpenseCategory @relation(fields: [categoryId], references: [id])
+
+  @@unique([orgId, number])
+  @@map("expense")
+}
