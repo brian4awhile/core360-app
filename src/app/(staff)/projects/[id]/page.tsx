@@ -8,6 +8,8 @@ import { Chip, Flash, Money, clientName } from "@/components/ui";
 import { formatDate, ymd, today } from "@/lib/dates";
 import { updateProject } from "../../../actions/clients";
 import { newEstimate, newInvoice, createSeries, seriesAction } from "../../../actions/billing";
+import { addDesignFile, removeDesignFile } from "../../../actions/design";
+import { DESIGN_KINDS } from "@/lib/plugins";
 
 export default async function ProjectPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ ok?: string; err?: string }> }) {
   const u = await requireStaff();
@@ -22,6 +24,8 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
     include: { invoices: { where: { status: { not: "VOID" } } } },
   });
   const services = await db.service.findMany({ where: { orgId: u.orgId, active: true }, orderBy: { code: "asc" } });
+  const designFiles = await db.designFile.findMany({ where: { projectId: p.id, removedAt: null }, orderBy: { createdAt: "asc" } });
+  const sourceName = { SKETCHUP: "SketchUp", POLYCAM: "Polycam", OTHER: "Other" } as const;
   const svcOptions = services.map((s) => <option key={s.id} value={s.id}>{s.code} · {s.name}</option>);
   return (
     <>
@@ -133,6 +137,43 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
             <label><input type="checkbox" name="autoSend" /> Send each month automatically (otherwise drafts wait for review)</label>
             <p><button type="submit">Save recurring billing</button></p>
           </form>
+        </details>
+      </div>
+
+      <div className="card">
+        <h2 style={{ marginTop: 0 }}>Models and scans (SketchUp, Polycam)</h2>
+        {designFiles.length === 0 ? <p className="muted">No models or scans linked yet.</p> : (
+          <table>
+            <thead><tr><th>Title</th><th>From</th><th>Type</th><th>Captured</th><th className="num">Area (SF)</th><th></th></tr></thead>
+            <tbody>
+              {designFiles.map((f) => (
+                <tr key={f.id}>
+                  <td><a href={f.url} target="_blank" rel="noopener noreferrer">{f.title}</a>{f.notes && <div className="small muted">{f.notes}</div>}</td>
+                  <td>{sourceName[f.source]}</td>
+                  <td>{f.kind}</td>
+                  <td>{f.capturedOn ? formatDate(f.capturedOn) : "—"}</td>
+                  <td className="num">{f.areaSqft != null ? f.areaSqft.toLocaleString("en-US") : "—"}</td>
+                  <td><form action={removeDesignFile.bind(null, f.id)}><button className="secondary small">Remove</button></form></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+        <details style={{ marginTop: 12 }}>
+          <summary>Add a model or scan link</summary>
+          <form action={addDesignFile.bind(null, p.id)} style={{ marginTop: 10 }}>
+            <div className="grid3">
+              <div className="field"><label>Share link (Polycam, Trimble Connect, SketchUp, Drive)</label><input name="url" type="url" placeholder="https://poly.cam/capture/..." required /></div>
+              <div className="field"><label>Title</label><input name="title" placeholder="e.g. Existing house scan, main level" /></div>
+              <div className="field"><label>From</label><select name="source" defaultValue=""><option value="">Detect from link</option><option value="SKETCHUP">SketchUp</option><option value="POLYCAM">Polycam</option><option value="OTHER">Other</option></select></div>
+              <div className="field"><label>Type</label><select name="kind">{DESIGN_KINDS.map((k) => <option key={k}>{k}</option>)}</select></div>
+              <div className="field"><label>Captured or saved on</label><input type="date" name="capturedOn" /></div>
+              <div className="field"><label>Measured floor area (SF)</label><input name="area" placeholder="e.g. 2450" inputMode="decimal" /></div>
+            </div>
+            <div className="field"><label>Notes</label><input name="notes" placeholder="What it covers, who captured it" /></div>
+            <button type="submit">Add link</button>
+          </form>
+          <p className="small muted">Files stay in Polycam or where the model is saved; CORE360 keeps the link. A measured area can be used on a $/SF estimate line.</p>
         </details>
       </div>
 

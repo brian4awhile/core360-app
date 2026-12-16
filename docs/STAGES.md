@@ -44,3 +44,11 @@ Source spec: "SENERGY360 Invoicing App, Feature Spec" (Claude Doc, Nov 24 2026).
 - Time Log (client, project, activity, source such as Zoom/email, review flag) feeding monthly invoices, replacing the Time & Billing tracker sheet.
 - Houzz data import for all clients (PDFs + CSV per project), then cancel Houzz.
 - Server-rendered PDF attachments; e-sign audit certificate.
+
+## Design plug-ins (study): SketchUp and Polycam
+Separate from billing stages; see `docs/PLUGINS.md`. Built: model/scan links with measured area on each project, Settings → Design plug-ins, and the CORE360 Link SketchUp extension (tag with product IDs, export takeoff CSV).
+
+### Done when (Brian's test)
+1. On a project, add a Polycam share link and a SketchUp/Trimble Connect link with a floor area; both list with the right source; remove one.
+2. Install CORE360 Link in SketchUp, tag two components with product IDs, export the takeoff CSV and open it in Sheets.
+3. Install Polycam's "Import from Polycam" extension and pull one scan into SketchUp.
