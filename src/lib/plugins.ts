@@ -16,8 +16,8 @@ export const PLUGINS: { key: DesignSourceKey; name: string; status: string; how:
   {
     key: "POLYCAM",
     name: "Polycam",
-    status: "Plug-in for study: links on each project. No Polycam account is connected (its API needs the Enterprise plan).",
-    how: "In Polycam, share the capture and paste the link on the project, with the measured floor area. To bring a scan into SketchUp, use Polycam's own \"Import from Polycam\" SketchUp extension.",
+    status: "Plug-in for study on the Basic plan: links on each project, mesh exports to SketchUp. Floor plans and measurements need Business; the API needs Enterprise.",
+    how: "In Polycam, share the capture and paste the link on the project. Measure the floor area in SketchUp (Basic has no Polycam measurements). To bring a scan into SketchUp, use Polycam's own \"Import from Polycam\" SketchUp extension.",
   },
 ];
 

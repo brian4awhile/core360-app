@@ -11,6 +11,11 @@ Brian, Dec 16 2026: SketchUp is already in use and joins CORE360 as a plug-in. P
    - *Export CORE360 takeoff (CSV)*: walks the model and writes `product_id, core_division, item, measure, quantity, unit, material, sketchup_tag` rows: face area in SF and instance counts, grouped by product ID, material and SketchUp tag. Offline; sends nothing.
    - Install: zip `core360_link.rb` and the `core360_link/` folder into `core360_link.rbz`, then SketchUp → Extensions → Extension Manager → Install Extension. Desktop SketchUp only (SketchUp for Web does not run Ruby extensions). Not yet tried inside SketchUp.
 
+## SENERGY360's Polycam plan: Basic (Brian, Dec 16 2026)
+- Has: mesh exports (OBJ, DAE, FBX, GLTF, STL, USDZ, PLY), private share links, Polycam's SketchUp import extension (needs desktop SketchUp, i.e. SketchUp Pro).
+- Does not have: 2D floor plans, measurement tools, point clouds, IFC (Business plan) or the API (Enterprise).
+- So on Basic the workflow is: scan in Polycam → paste the share link on the project → import the mesh into SketchUp → model over it → measure and tag in SketchUp → CORE360 Link takeoff CSV gives the areas. The floor-area field on the project is typed from SketchUp, not read from Polycam.
+
 ## What Polycam and SketchUp offer (checked Dec 16 2026)
 
 - **Polycam → SketchUp today:** Polycam's own "Import from Polycam" SketchUp extension lists the Polycam library inside SketchUp and imports scans. No build needed. https://poly.cam/tools/sketchup
@@ -20,6 +25,6 @@ Brian, Dec 16 2026: SketchUp is already in use and joins CORE360 as a plug-in. P
 
 ## Next steps to decide after the study
 - Import the CORE360 Link takeoff CSV into a project and price rows from hub 3.1 / materials 4.2 (ties to the estimator module and PDF takeoffs).
-- Read a Polycam floor plan CSV/JSON report into room areas (needs Business plan and a sample export from Brian).
+- Read a Polycam floor plan CSV/JSON report into room areas (needs the Business plan; not on Basic).
 - Show GLB scans in a 3D viewer on the project page (needs file storage, a paid-service decision).
 - Polycam API with webhooks so new captures appear on the project automatically (Enterprise plan).
