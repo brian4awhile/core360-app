@@ -139,9 +139,44 @@ model Project {
   estimates Estimate[]
   invoices  Invoice[]
   series    RecurringSeries[]
+  designFiles DesignFile[]
 
   @@unique([orgId, number])
   @@map("project")
+}
+
+// ---------------------------------------------------------------- design plug-ins
+// SketchUp models and Polycam scans attached to a project (see docs/PLUGINS.md).
+// For now the app stores links, not files: the scan stays in Polycam and the
+// model stays where the team saves it (Trimble Connect, Drive). A measured area
+// from a scan or model can feed a $/SF estimate line. Removing a link keeps the
+// row (removedAt) so the history stays in audit_log and the table.
+
+enum DesignSource {
+  SKETCHUP
+  POLYCAM
+  OTHER
+}
+
+model DesignFile {
+  id         String       @id @default(uuid()) @db.Uuid
+  orgId      String       @map("org_id") @db.Uuid
+  projectId  String       @map("project_id") @db.Uuid
+  source     DesignSource
+  kind       String // "3D model", "Scan", "Floor plan", "Takeoff", "Other"
+  title      String
+  url        String
+  capturedOn DateTime?    @map("captured_on") @db.Date
+  areaSqft   Int?         @map("area_sqft") // measured floor area, whole square feet
+  notes      String       @default("")
+  createdBy  String       @map("created_by")
+  createdAt  DateTime     @default(now()) @map("created_at")
+  removedAt  DateTime?    @map("removed_at")
+
+  project Project @relation(fields: [projectId], references: [id])
+
+  @@index([projectId])
+  @@map("design_file")
 }
 
 // ---------------------------------------------------------------- catalog

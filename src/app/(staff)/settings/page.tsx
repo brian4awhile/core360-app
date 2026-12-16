@@ -5,6 +5,7 @@ import { emailConfigured } from "@/lib/email";
 import { Flash } from "@/components/ui";
 import { centsToInput } from "@/lib/money";
 import { formatDate } from "@/lib/dates";
+import { PLUGINS } from "@/lib/plugins";
 import { saveCompany, saveBankDetails, addUser, deactivateUser, saveService } from "../../actions/admin";
 
 export default async function Settings({ searchParams }: { searchParams: Promise<{ ok?: string; err?: string }> }) {
@@ -36,6 +37,18 @@ export default async function Settings({ searchParams }: { searchParams: Promise
           {owner && <button>Save company settings</button>}
         </fieldset>
       </form>
+
+      <div className="card">
+        <h2 style={{ marginTop: 0 }}>Design plug-ins</h2>
+        <table>
+          <thead><tr><th>Plug-in</th><th>Status</th><th>How to use it</th></tr></thead>
+          <tbody>
+            {PLUGINS.map((pl) => (
+              <tr key={pl.key}><td><b>{pl.name}</b></td><td className="small">{pl.status}</td><td className="small">{pl.how}</td></tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
 
       {owner && (
         <form className="card" action={saveBankDetails}>
