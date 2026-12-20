@@ -2,7 +2,7 @@
 
 Brian, Dec 16 2026: SketchUp is already in use and joins CORE360 as a plug-in. Polycam is set up as a plug-in for now while both are studied for deeper integration.
 
-## What is built (study stage)
+## What is built (study)
 
 1. **Models and scans on each project.** Project page → "Models and scans (SketchUp, Polycam)": paste a share link (Polycam capture, Trimble Connect / SketchUp, Drive), title, type (3D model, Scan, Floor plan, Takeoff), date and measured floor area in SF. The app guesses the source from the link. Links only, no file storage; removing keeps the row (`removed_at`) and writes `audit_log`. Table `design_file`.
 2. **Settings → Design plug-ins.** Shows each plug-in's status and how to use it.

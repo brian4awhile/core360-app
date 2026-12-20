@@ -15,4 +15,4 @@ CORE360 is SENERGY360's app for running the SENERGY360 CORE Design Framework. Th
 - Nothing sends email unless an email provider is configured; every email goes through `email_outbox`. Ask Brian before adding a paid service or turning on email.
 - Never present products as health claims. Use "enclosure", not "envelope".
 - Schema changes go through Prisma migrations in `prisma/migrations`.
-- Brian tests each stage himself before the next one starts.
+- There are no stages (Brian, 2026-12-20): every module is built at the same time until CORE360 is complete. Brian tests each part himself as it is built.
