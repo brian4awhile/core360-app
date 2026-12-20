@@ -1,8 +1,8 @@
-# Estimates & Invoicing: build stages
+# Estimates & Invoicing: build list
 
-Source spec: "SENERGY360 Invoicing App, Feature Spec" (Claude Doc, Nov 24 2026). Brian tests each stage before the next starts.
+Source spec: "SENERGY360 Invoicing App, Feature Spec" (Claude Doc, Nov 24 2026). There are no stages (Brian, 2026-12-20): every CORE360 module, this one included, is built at the same time until the app is complete, and Brian tests each part as it is built. The headings below group the work; they are not a build order. The file keeps its name so existing links still work.
 
-## Stage 1 (this PR): billing that replaces Houzz Pro day to day
+## Built (PR 1): billing that replaces Houzz Pro day to day
 
 - Clients (two contacts, billing address) and projects, numbered CLI-0001 / PRJ-0001.
 - Services catalog from the CRM workbook (CDF, OWR, TRV, D2B, HAB...).
@@ -29,7 +29,7 @@ Source spec: "SENERGY360 Invoicing App, Feature Spec" (Claude Doc, Nov 24 2026).
 7. Re-enter Vail Canyon IN-10079 with its Houzz number, void it, reissue as IN-102326 (type the number).
 8. Add a few 2026 expenses; download the P&L CSV and check it with the accountant.
 
-## Stage 2: accounting (Brian, Dec 14: "accounting is important")
+## Accounting (Brian, Dec 14: "accounting is important")
 - Chart of accounts and a double-entry journal posted automatically from invoices, payments, expenses, credits.
 - Balance sheet (cash, accounts receivable, liabilities, equity), P&L on cash and accrual basis, by year from 2026.
 - Year-end package for the accountant (P&L, balance sheet, general ledger, 1099 vendor totals) as CSV/PDF.
@@ -39,14 +39,14 @@ Source spec: "SENERGY360 Invoicing App, Feature Spec" (Claude Doc, Nov 24 2026).
 - Strategy Session credit ($500, expires 30 days after the session, applies to the first main-service invoice) — pending Brian's OK.
 - $/SF fee lines with a minimum fee (D2B $34/SF, $50,000 min; HHDS & BSI $12/SF, $15,000 min) — pending Brian's OK.
 
-## Stage 3
+## Online payments, time log and Houzz import
 - Stripe online payments (card and ACH), fees per project, webhooks, failed-ACH and dispute alerts.
 - Time Log (client, project, activity, source such as Zoom/email, review flag) feeding monthly invoices, replacing the Time & Billing tracker sheet.
 - Houzz data import for all clients (PDFs + CSV per project), then cancel Houzz.
 - Server-rendered PDF attachments; e-sign audit certificate.
 
 ## Design plug-ins (study): SketchUp and Polycam
-Separate from billing stages; see `docs/PLUGINS.md`. Built: model/scan links with measured area on each project, Settings → Design plug-ins, and the CORE360 Link SketchUp extension (tag with product IDs, export takeoff CSV).
+Separate from billing; see `docs/PLUGINS.md`. Built: model/scan links with measured area on each project, Settings → Design plug-ins, and the CORE360 Link SketchUp extension (tag with product IDs, export takeoff CSV).
 
 ### Done when (Brian's test)
 1. On a project, add a Polycam share link and a SketchUp/Trimble Connect link with a floor area; both list with the right source; remove one.
